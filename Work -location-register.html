@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>പ്രവൃത്തി ലൊക്കേഷൻ രജിസ്റ്റർ</title>
+<style>
+body{font-family:sans-serif;background:#f3f6fb;margin:0;padding:16px}
+.card{background:#fff;border-radius:20px;padding:22px;max-width:650px;margin:auto;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+h1{font-size:28px;margin:0 0 12px}
+.sub{color:#666;text-align:center;line-height:1.6}
+label{font-weight:bold;display:block;margin:20px 0 8px;font-size:18px}
+input{width:100%;box-sizing:border-box;padding:15px;border:1px solid #ccc;border-radius:12px;font-size:16px}
+.row{display:flex;gap:12px;margin-top:20px}
+button{flex:1;padding:16px;border-radius:12px;border:1px solid #bcd3ff;font-size:17px;font-weight:bold;cursor:pointer}
+#start{background:#0066ff;color:#fff;border:none}
+#fix{background:#eef4ff;color:#0066ff}
+#addNew{background:#16a34a;color:#fff;border:none;width:100%;margin-top:16px}
+button:disabled{opacity:.5}
+.note{color:#555;line-height:1.6}
+.box{background:#fafafa;border:1px solid #e5e5e5;border-radius:12px;padding:14px;margin-top:14px}
+.box span{color:#666}
+.box b{display:block;font-size:20px;margin-top:6px}
+.item{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:14px;margin-top:10px;line-height:1.6}
+.item button{flex:none;padding:8px 14px;background:#dc2626;color:#fff;border:none;font-size:14px}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>പ്രവൃത്തി ലൊക്കേഷൻ രജിസ്റ്റർ</h1>
+<p class="sub">375 അനുവദനീയ പ്രവൃത്തികളിൽ നിന്ന് പ്രവൃത്തി തിരഞ്ഞെടുത്ത് സ്ഥലത്തിന്റെ GPS ലൊക്കേഷൻ രേഖപ്പെടുത്താം.</p>
+
+<label>അനുവദനീയ പ്രവൃത്തി തിരയുക</label>
+<input id="search" placeholder="പ്രവൃത്തി പേര്, നമ്പർ, അല്ലെങ്കിൽ വ്യക്തി">
+
+<label>പ്രവൃത്തിയുടെ പേര് (ഫോമിൽ പൂരിപ്പിച്ചതുപോലെ)</label>
+<input id="workName" placeholder="പേപ്പർ ഫോമിൽ പൂരിപ്പിച്ചിരിക്കുന്ന പ്രവൃത്തി">
+
+<div class="row">
+<button id="start" onclick="startGPS()">ലൈവ് GPS<br>ആരംഭിക്കുക</button>
+<button id="fix" onclick="fixLocation()" disabled>Fix Location</button>
+</div>
+
+<button id="addNew" onclick="addNewLocation()" disabled>+ Add New Location</button>
+
+<p class="note">ഫോണിലെ Location ഓൺ ചെയ്ത് ലൈവ് GPS ആരംഭിക്കുക. Accuracy 10 മീറ്ററിൽ താഴെയാകുമ്പോൾ Fix Location അമർത്തുക. ശേഷം Add New Location അമർത്തിയാൽ save ആകും.</p>
+
+<div class="box"><span>Latitude</span><b id="lat">—</b></div>
+<div class="box"><span>Longitude</span><b id="lng">—</b></div>
+<div class="box"><span>GPS Accuracy</span><b id="acc">—</b><p id="msg">GPS ആരംഭിച്ചാൽ കൃത്യത കാണിക്കും.</p></div>
+
+<h2>Save ചെയ്ത Locations</h2>
+<div id="list"></div>
+</div>
+
+<script>
+let watchId, current=null, fixed=null;
+let locations=JSON.parse(localStorage.getItem("locations")||"[]");
+
+function startGPS(){
+  if(!navigator.geolocation){alert("GPS support ഇല്ല");return;}
+  watchId=navigator.geolocation.watchPosition(pos=>{
+    current=pos.coords;
+    lat.textContent=current.latitude.toFixed(7);
+    lng.textContent=current.longitude.toFixed(7);
+    acc.textContent=Math.round(current.accuracy)+" m";
+    fix.disabled=current.accuracy>10;
+    msg.textContent=current.accuracy<=10 ? "Accuracy നല്ലതാണ്. Fix Location അമർത്താം." : "Accuracy 10m-ൽ താഴെ വരാൻ കാത്തിരിക്കുക.";
+  },err=>alert("Location permission അനുവദിക്കുക: "+err.message),
+  {enableHighAccuracy:true,maximumAge:0,timeout:15000});
+}
+
+function fixLocation(){
+  if(!current) return;
+  fixed={lat:current.latitude,lng:current.longitude,acc:current.accuracy};
+  navigator.geolocation.clearWatch(watchId);
+  addNew.disabled=false;
+  msg.textContent="Location fix ചെയ്തു. ഇനി Add New Location അമർത്താം.";
+}
+
+function addNewLocation(){
+  if(!fixed){alert("ആദ്യം Fix Location അമർത്തുക");return;}
+  if(!workName.value.trim()){alert("പ്രവൃത്തിയുടെ പേര് എഴുതുക");return;}
+  locations.push({
+    name:workName.value.trim(),
+    lat:fixed.lat, lng:fixed.lng, acc:fixed.acc,
+    date:new Date().toLocaleString()
+  });
+  localStorage.setItem("locations",JSON.stringify(locations));
+  workName.value=""; search.value="";
+  fixed=null; addNew.disabled=true; fix.disabled=true;
+  lat.textContent=lng.textContent=acc.textContent="—";
+  msg.textContent="പുതിയ location save ചെയ്തു.";
+  showList();
+}
+
+function deleteLocation(i){
+  if(confirm("ഈ location delete ചെയ്യണോ?")){
+    locations.splice(i,1);
+    localStorage.setItem("locations",JSON.stringify(locations));
+    showList();
+  }
+}
+
+function showList(){
+  list.innerHTML=locations.length ? locations.map((x,i)=>`
+    <div class="item">
+      <b>${i+1}. ${x.name}</b><br>
+      Lat: ${x.lat.toFixed(7)}<br>
+      Lng: ${x.lng.toFixed(7)}<br>
+      Accuracy: ${Math.round(x.acc)} m<br>
+      ${x.date}<br>
+      <a href="https://www.google.com/maps?q=${x.lat},${x.lng}" target="_blank">Google Map-ൽ കാണുക</a><br><br>
+      <button onclick="deleteLocation(${i})">Delete</button>
+    </div>`).join("") : "<p>ഇതുവരെ location ഒന്നും save ചെയ്തിട്ടില്ല.</p>";
+}
+showList();
+</script>
+</body>
+</html>
